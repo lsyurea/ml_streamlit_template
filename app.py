@@ -1,6 +1,9 @@
 '''
 This script defines the UI for Streamlit app
 '''
+import threading
+import time
+
 import streamlit as st
 import torch
 import cv2
@@ -9,20 +12,36 @@ from PIL import Image
 import av
 
 
+@st.cache_resource
+def load_model():
+    '''
+    Load YOLOv5 once per server process instead of on every rerun
+    '''
+    return torch.hub.load('ultralytics/yolov5', 'yolov5s')
+
+
+# The frame callback runs in streamlit-webrtc's worker thread, where
+# st.session_state isn't available, so it hands the count to the script
+# through this lock-protected holder, which the loop at the bottom polls.
+count_lock = threading.Lock()
+people_count = {"value": 0}
+
+
 def boundingbox_frame_callback(frame):
     '''
     Create bounding boxes around people in the frame
     '''
     img = frame.to_ndarray(format="bgr24")
     # Convert frame to PIL image
-    image = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))    
+    image = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
     # Perform detection
     with torch.amp.autocast('cuda'):
         results = model(image)
     # Filter results for people (class 0 in COCO dataset)
     people = results.xyxy[0][results.xyxy[0][:, -1] == 0]
     # Draw bounding boxes and count people
-    st.session_state.num_people = len(people)
+    with count_lock:
+        people_count["value"] = len(people)
     for *box, conf, cls in people:
         cv2.rectangle(img,
                       (int(box[0]),
@@ -33,19 +52,25 @@ def boundingbox_frame_callback(frame):
     return av.VideoFrame.from_ndarray(img, format="bgr24")
 
 
-model = torch.hub.load('ultralytics/yolov5', 'yolov5s')
+model = load_model()
 st.title("Track people in a video stream")
-
-if 'num_people' not in st.session_state:
-    st.session_state.num_people = 0
 
 num_people_placeholder = st.empty()
 
-webrtc_streamer(
+ctx = webrtc_streamer(
     key="example",
     video_frame_callback=boundingbox_frame_callback,
     rtc_configuration={"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},
     media_stream_constraints={"video": True, "audio": False},
 )
 
-# num_people_placeholder.write(f"Number of people detected: {st.session_state.num_people}")
+# While the stream plays, keep the script running and show the latest count.
+# Pressing Stop reruns the script, which ends this loop.
+last_shown = None
+while ctx.state.playing:
+    with count_lock:
+        count = people_count["value"]
+    if count != last_shown:
+        num_people_placeholder.write(f"People detected: {count}")
+        last_shown = count
+    time.sleep(0.1)
