@@ -71,6 +71,6 @@ tornado==6.6.2
 tqdm==4.70.2
 typing_extensions==4.16.0
 tzdata==2026.6
-ultralytics==8.4.254
+ultralytics==8.4.255
 ultralytics-thop==2.2.6
 urllib3==2.8.1
