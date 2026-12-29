@@ -32,7 +32,7 @@ mdurl==0.1.2
 mpmath==1.3.0
 narwhals==2.31.0
 networkx==3.7
-numpy==2.5.5
+numpy==2.6.0
 protobuf==7.37.1
 opencv-python-headless==5.1.0.95
 packaging==26.4
@@ -54,7 +54,7 @@ PyYAML==6.0.5
 referencing==0.37.0
 requests==2.34.2
 rich==15.0.0
-rpds-py==2026.9.1
+rpds-py==2026.12.2
 scipy==1.18.1
 seaborn==0.13.2
 setuptools==84.2.1
@@ -71,6 +71,6 @@ tornado==6.6.2
 tqdm==4.70.2
 typing_extensions==4.16.0
 tzdata==2026.6
-ultralytics==8.4.263
+ultralytics==8.4.265
 ultralytics-thop==2.2.7
 urllib3==2.8.1
