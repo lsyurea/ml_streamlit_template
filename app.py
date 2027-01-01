@@ -11,6 +11,8 @@ from streamlit_webrtc import webrtc_streamer
 from PIL import Image
 import av
 
+st.set_page_config(page_title="People Tracker", page_icon="👥")
+
 
 @st.cache_resource
 def load_model():
@@ -54,8 +56,13 @@ def boundingbox_frame_callback(frame):
 
 model = load_model()
 st.title("Track people in a video stream")
+st.caption(
+    "Press START and allow camera access. A green box marks each person "
+    "detected in the current frame."
+)
 
 num_people_placeholder = st.empty()
+num_people_placeholder.info("The people count will appear here when the stream starts.")
 
 ctx = webrtc_streamer(
     key="example",
