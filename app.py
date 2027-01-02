@@ -1,6 +1,8 @@
 '''
 This script defines the UI for Streamlit app
 '''
+import logging
+import os
 import threading
 import time
 
@@ -11,7 +13,69 @@ from streamlit_webrtc import webrtc_streamer
 from PIL import Image
 import av
 
+logger = logging.getLogger(__name__)
+
 st.set_page_config(page_title="People Tracker", page_icon="👥")
+
+STREAM_KEY = "example"
+DEFAULT_STUN_URL = "stun:stun.l.google.com:19302"
+# Seconds to wait for the video connection before explaining what may block it
+CONNECT_TIMEOUT = 15
+
+CAMERA_HELP = (
+    "This app needs access to your camera. The people count will appear here "
+    "when the stream starts.\n\n"
+    "**Camera blocked or not found?** Allow it for this page in your browser's "
+    "site settings, close other apps that use it, then press START again."
+)
+CONNECTION_HELP = (
+    "The video stream did not connect. A VPN, firewall or company network may be "
+    "blocking it, so try again on another network. If you host this app, it may "
+    "need a TURN server (see the README)."
+)
+
+
+def get_ice_servers():
+    '''
+    Read the STUN and TURN servers from environment variables. Streamlit also
+    sets these from the top-level entries in secrets.toml.
+    '''
+    def read_urls(name):
+        return [url.strip() for url in os.getenv(name, "").split(",") if url.strip()]
+
+    ice_servers = [{"urls": read_urls("STUN_URLS") or [DEFAULT_STUN_URL]}]
+    turn_urls = read_urls("TURN_URLS")
+    username = os.getenv("TURN_USERNAME")
+    password = os.getenv("TURN_PASSWORD")
+    if turn_urls and username and password:
+        ice_servers.append(
+            {"urls": turn_urls, "username": username, "credential": password}
+        )
+    elif turn_urls or username or password:
+        # Browsers refuse to start at all with an incomplete TURN server
+        logger.warning(
+            "Ignoring the TURN server: TURN_URLS, TURN_USERNAME and TURN_PASSWORD "
+            "must all be set"
+        )
+    return ice_servers
+
+
+def update_connect_deadline():
+    '''
+    Keep track of the connection attempt in st.session_state["connect_deadline"]:
+    a time while connecting, 0 if the last attempt ended without a connection,
+    and missing otherwise. A newer run can interrupt this one at any point, so
+    each case is a single write that the next run can safely repeat.
+    '''
+    stream = st.session_state.get(STREAM_KEY)
+    if stream and stream.state.signalling:
+        if not st.session_state.get("connect_deadline"):
+            st.session_state["connect_deadline"] = time.monotonic() + CONNECT_TIMEOUT
+    elif "connect_deadline" in st.session_state:
+        if stream.state.playing:
+            del st.session_state["connect_deadline"]
+        else:
+            st.session_state["connect_deadline"] = 0
 
 
 @st.cache_resource
@@ -62,14 +126,28 @@ st.caption(
 )
 
 num_people_placeholder = st.empty()
-num_people_placeholder.info("The people count will appear here when the stream starts.")
+update_connect_deadline()
+connect_deadline = st.session_state.get("connect_deadline")
+if connect_deadline is None:
+    num_people_placeholder.info(CAMERA_HELP)
+elif time.monotonic() < connect_deadline:
+    num_people_placeholder.info("Connecting to the video stream...")
+else:
+    num_people_placeholder.warning(CONNECTION_HELP)
 
 ctx = webrtc_streamer(
-    key="example",
+    key=STREAM_KEY,
     video_frame_callback=boundingbox_frame_callback,
-    rtc_configuration={"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},
+    rtc_configuration={"iceServers": get_ice_servers()},
     media_stream_constraints={"video": True, "audio": False},
 )
+
+# A blocked connection may never leave this state, so explain it after a while.
+# Reading st.session_state also lets Streamlit end this run if a newer one started.
+while ctx.state.signalling and time.monotonic() < st.session_state.get("connect_deadline", 0):
+    time.sleep(0.1)
+if ctx.state.signalling:
+    num_people_placeholder.warning(CONNECTION_HELP)
 
 # While the stream plays, keep the script running and show the latest count.
 # Pressing Stop reruns the script, which ends this loop.
