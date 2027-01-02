@@ -2,7 +2,7 @@ aioice==0.15.1
 aiortc==1.18.1
 altair==6.4.0
 attrs==26.2.0
-av==18.1.1
+av==19.2.0
 blinker==1.9.0
 cachetools==8.0.5
 certifi==2026.11.20
@@ -37,13 +37,13 @@ protobuf==7.37.1
 opencv-python-headless==5.1.0.95
 packaging==26.4
 pandas==3.1.2
-pillow==13.0.0
+pillow==13.1.0
 psutil==7.2.2
 py-cpuinfo==9.0.0
 pyarrow==26.0.1
-pycparser==3.12
+pycparser==3.13
 pydeck==0.9.4
-pyee==13.0.1
+pyee==16.1.2
 Pygments==2.21.1
 pylibsrtp==1.2.0
 pyOpenSSL==26.5.1
@@ -71,6 +71,6 @@ tornado==6.6.2
 tqdm==4.70.2
 typing_extensions==4.16.0
 tzdata==2026.6
-ultralytics==8.4.271
+ultralytics==8.4.272
 ultralytics-thop==2.2.7
 urllib3==2.8.1
