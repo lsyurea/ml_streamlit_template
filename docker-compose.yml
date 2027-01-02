@@ -10,3 +10,8 @@ services:
       - .:/app
     environment:
       - PYTHONUNBUFFERED=1
+      # Optional, see "Connection settings" in the README
+      - STUN_URLS
+      - TURN_URLS
+      - TURN_USERNAME
+      - TURN_PASSWORD
